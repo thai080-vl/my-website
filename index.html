@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Quản lý điểm sinh viên</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- jsPDF & autoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-100 via-pink-100 to-purple-100 p-6 font-sans text-gray-800">
+  <div class="max-w-7xl mx-auto bg-white shadow-2xl rounded-2xl p-8">
+    <div class="text-center mb-8">
+      <h1 class="text-3xl font-bold text-purple-700 mb-2">🎓 Quản lý điểm sinh viên</h1>
+      <p class="text-sm text-gray-600">Xin chào, <span id="usernameDisplay" class="font-semibold text-blue-600"></span>! Vai trò: <span id="roleDisplay" class="font-semibold text-pink-600"></span></p>
+    </div>
+
+    <!-- Quản lý môn học -->
+    <div id="subjectManagement" class="mb-6 hidden">
+      <h2 class="text-xl font-semibold text-green-700 mb-3">📚 Quản lý môn học</h2>
+      <div class="flex gap-3 mb-4">
+        <input id="newSubjectName" type="text" placeholder="Tên môn học mới"
+               class="border border-gray-300 px-4 py-2 rounded w-full sm:w-1/3 focus:ring-2 focus:ring-green-300 outline-none shadow-sm" />
+        <button onclick="addSubject()" class="bg-gradient-to-r from-green-400 to-green-600 text-white px-5 py-2 rounded hover:opacity-90 transition-all shadow-md">
+          ➕ Thêm môn
+        </button>
+      </div>
+      <div id="subjectList" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- Quản lý lớp học -->
+    <div id="classManagement" class="mb-6 hidden">
+      <h2 class="text-xl font-semibold text-indigo-700 mb-3">🏫 Quản lý lớp học</h2>
+      <div class="flex gap-3 mb-4">
+        <input id="newClassName" type="text" placeholder="Tên lớp mới (VD: 12A2)"
+               class="border border-gray-300 px-4 py-2 rounded w-full sm:w-1/3 focus:ring-2 focus:ring-indigo-300 outline-none shadow-sm" />
+        <button onclick="addClass()" class="bg-gradient-to-r from-indigo-400 to-indigo-600 text-white px-5 py-2 rounded hover:opacity-90 transition-all shadow-md">
+          ➕ Thêm lớp
+        </button>
+      </div>
+      <div id="classList" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- Bảng điểm -->
+    <div id="studentTableContainer" class="hidden">
+      <div class="flex justify-between items-center mb-4 flex-wrap">
+        <h2 class="text-xl font-semibold text-blue-700 mb-3">📋 Danh sách sinh viên</h2>
+        <div class="flex gap-2">
+          <button onclick="exportPDF()" class="bg-gradient-to-r from-purple-500 to-indigo-500 text-white px-4 py-2 rounded hover:opacity-90 transition-all shadow-md">
+            📄 Xuất PDF
+          </button>
+          <button onclick="toggleSubjectManagement()" class="bg-gradient-to-r from-yellow-400 to-yellow-600 text-white px-4 py-2 rounded hover:opacity-90 transition-all shadow-md">
+            ⚙️ Môn học
+          </button>
+          <button onclick="toggleClassManagement()" class="bg-gradient-to-r from-teal-400 to-teal-600 text-white px-4 py-2 rounded hover:opacity-90 transition-all shadow-md">
+            🏷️ Lớp học
+          </button>
+        </div>
+      </div>
+
+      <table class="w-full mb-6 border-collapse table-auto rounded overflow-hidden shadow-sm">
+        <thead id="tableHead" class="bg-purple-100 text-purple-800"></thead>
+        <tbody id="studentTableBody" class="bg-white divide-y divide-gray-200"></tbody>
+      </table>
+
+      <!-- Thêm học sinh mới -->
+      <div id="addStudentSection" class="mb-6 hidden">
+        <h3 class="text-md font-semibold text-green-700 mb-2">➕ Thêm học sinh mới</h3>
+        <div class="flex flex-wrap gap-2 items-center">
+          <input id="newStudentName" type="text" placeholder="Tên học sinh"
+                 class="border border-gray-300 px-4 py-2 rounded w-full sm:w-1/3 focus:ring-2 focus:ring-blue-300 outline-none shadow-sm" />
+          <select id="newStudentClass" class="border border-gray-300 px-4 py-2 rounded w-full sm:w-1/6 focus:ring-2 focus:ring-blue-300 outline-none shadow-sm">
+            <!-- lớp sẽ load động -->
+          </select>
+          <button onclick="addStudent()" class="bg-gradient-to-r from-green-400 to-green-600 text-white px-5 py-2 rounded hover:opacity-90 transition-all shadow-md">
+            ➕ Thêm
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Thông tin cá nhân học sinh -->
+    <div id="studentViewContainer" class="hidden">
+      <h2 class="text-xl font-semibold text-blue-700 mb-4">📌 Thông tin của bạn</h2>
+      <div class="bg-purple-50 p-4 rounded shadow mb-4">
+        <p class="mb-2">👤 Tên: <span id="studentName" class="font-semibold text-purple-700"></span></p>
+        <p class="mb-2">🏫 Lớp: <span id="studentClass" class="font-semibold text-purple-700"></span></p>
+        <div id="studentScoresDisplay"></div>
+      </div>
+    </div>
+
+    <div class="text-center mt-8">
+      <button onclick="logout()" class="bg-gradient-to-r from-red-400 to-red-600 text-white px-6 py-2 rounded hover:opacity-90 transition-all shadow-md">
+        🚪 Đăng xuất
+      </button>
+    </div>
+  </div>
+
+<script>
+  // --- Dữ liệu init ---
+  let subjects = JSON.parse(localStorage.getItem("subjects")) ||
+    ["Văn", "Toán", "Sử", "Sinh", "KTPL" , "Hướng Nghiệp"];
+
+  let classes = JSON.parse(localStorage.getItem("classes")) || ["12A8b "];
+
+  let students = JSON.parse(localStorage.getItem("students")) ||
+    [
+      { name: "Nguyễn Thanh P", class: "12A8", scores: { "Văn": 7.2, "Toán": 6.0, "Sử": 7.0, "Sinh": 7.5, "KTPL": 6.0 ,"Hướng Nghiệp": 7.0 } }
+    ];
+
+  const username = localStorage.getItem("username");
+  const role = localStorage.getItem("role");
+
+  if (!username || !role) {
+    alert("Bạn chưa đăng nhập!");
+    window.location.href = "login.html";
+  }
+
+  document.getElementById("usernameDisplay").textContent = username;
+  document.getElementById("roleDisplay").textContent = role;
+
+  const subjectManagementDiv = document.getElementById("subjectManagement");
+  const subjectListDiv = document.getElementById("subjectList");
+  const classManagementDiv = document.getElementById("classManagement");
+  const classListDiv = document.getElementById("classList");
+  const tableHead = document.getElementById("tableHead");
+  const tableBody = document.getElementById("studentTableBody");
+  const tableContainer = document.getElementById("studentTableContainer");
+  const addStudentSection = document.getElementById("addStudentSection");
+  const studentViewContainer = document.getElementById("studentViewContainer");
+  const studentNameSpan = document.getElementById("studentName");
+  const studentClassSpan = document.getElementById("studentClass");
+  const studentScoresDisplayDiv = document.getElementById("studentScoresDisplay");
+  const newStudentClassSelect = document.getElementById("newStudentClass");
+
+  // --- Lưu dữ liệu ---
+  function saveData() {
+    localStorage.setItem("subjects", JSON.stringify(subjects));
+    localStorage.setItem("classes", JSON.stringify(classes));
+    localStorage.setItem("students", JSON.stringify(students));
+  }
+
+  // --- Quản lý môn học ---
+  function renderSubjectList() {
+    subjectListDiv.innerHTML = "";
+    subjects.forEach((subj, idx) => {
+      const div = document.createElement("div");
+      div.className = "flex items-center border border-purple-300 rounded px-3 py-1 bg-white shadow-sm";
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = subj;
+      input.className = "w-24 text-center border-b border-purple-300 focus:outline-none focus:ring-1 focus:ring-purple-500";
+      input.onchange = () => updateSubject(idx, input.value);
+      div.append(input);
+
+      const btn = document.createElement("button");
+      btn.innerHTML = "&times;";
+      btn.title = "Xóa môn";
+      btn.className = "ml-2 text-red-500 hover:text-red-700 font-bold";
+      btn.onclick = () => removeSubject(idx);
+      div.append(btn);
+
+      subjectListDiv.append(div);
+    });
+  }
+
+  function addSubject() {
+    const newSubjInput = document.getElementById("newSubjectName");
+    const newSubject = newSubjInput.value.trim();
+    if (!newSubject) {
+      alert("Vui lòng nhập tên môn học hợp lệ.");
+      return;
+    }
+    if (subjects.includes(newSubject)) {
+      alert("Môn học này đã tồn tại.");
+      return;
+    }
+    subjects.push(newSubject);
+    students.forEach(s => {
+      if (!s.scores) s.scores = {};
+      s.scores[newSubject] = 0;
+    });
+    saveData();
+    newSubjInput.value = "";
+    renderSubjectList();
+    if (role === "admin" || role === "teacher") renderTable();
+  }
+
+  function updateSubject(idx, newName) {
+    newName = newName.trim();
+    if (!newName) {
+      alert("Tên môn học không được để trống!");
+      renderSubjectList();
+      return;
+    }
+    if (subjects.includes(newName) && subjects[idx] !== newName) {
+      alert("Tên môn học đã tồn tại!");
+      renderSubjectList();
+      return;
+    }
+    const old = subjects[idx];
+    subjects[idx] = newName;
+    students.forEach(s => {
+      if (s.scores && old in s.scores) {
+        s.scores[newName] = s.scores[old];
+        delete s.scores[old];
+      }
+    });
+    saveData();
+    renderSubjectList();
+    if (role === "admin" || role === "teacher") renderTable();
+  }
+
+  function removeSubject(idx) {
+    if (!confirm(`Bạn có chắc muốn xóa môn "${subjects[idx]}" ?`)) return;
+    const rm = subjects.splice(idx, 1)[0];
+    students.forEach(s => {
+      if (s.scores && rm in s.scores) {
+        delete s.scores[rm];
+      }
+    });
+    saveData();
+    renderSubjectList();
+    if (role === "admin" || role === "teacher") renderTable();
+  }
+
+  // --- Quản lý lớp học ---
+  function renderClassList() {
+    classListDiv.innerHTML = "";
+    classes.forEach((cls, idx) => {
+      const div = document.createElement("div");
+      div.className = "flex items-center border border-indigo-300 rounded px-3 py-1 bg-white shadow-sm";
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = cls;
+      input.className = "w-24 text-center border-b border-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500";
+      input.onchange = () => updateClass(idx, input.value);
+      div.append(input);
+
+      const btn = document.createElement("button");
+      btn.innerHTML = "&times;";
+      btn.title = "Xóa lớp";
+      btn.className = "ml-2 text-red-500 hover:text-red-700 font-bold";
+      btn.onclick = () => removeClass(idx);
+      div.append(btn);
+
+      classListDiv.append(div);
+    });
+  }
+
+  function addClass() {
+    const input = document.getElementById("newClassName");
+    const className = input.value.trim();
+    if (!className) {
+      alert("Vui lòng nhập tên lớp hợp lệ.");
+      return;
+    }
+    if (classes.includes(className)) {
+      alert("Lớp đã tồn tại.");
+      return;
+    }
+    classes.push(className);
+    saveData();
+    input.value = "";
+    renderClassList();
+  }
+
+  function updateClass(idx, newName) {
+    newName = newName.trim();
+    if (!newName) return;
+    if (classes.includes(newName) && classes[idx] !== newName) {
+      alert("Lớp đã tồn tại.");
+      return;
+    }
+    const old = classes[idx];
+    classes[idx] = newName;
+    students.forEach(s => {
+      if (s.class === old) s.class = newName;
+    });
+    saveData();
+    renderClassList();
+    if (role === "admin" || role === "teacher") renderTable();
+  }
+
+  function removeClass(idx) {
+    if (!confirm(`Bạn có chắc muốn xoá lớp "${classes[idx]}"?`)) return;
+    const removed = classes.splice(idx, 1)[0];
+    students.forEach(s => {
+      if (s.class === removed) s.class = "";
+    });
+    saveData();
+    renderClassList();
+    renderTable();
+  }
+
+  // --- Bảng điểm ---
+  function renderTable() {
+    let headHtml = `<tr>
+      <th class="border px-4 py-2 text-left">👤 Tên học sinh</th>
+      <th class="border px-4 py-2 text-center">🏫 Lớp</th>`;
+    subjects.forEach(subj => {
+      headHtml += `<th class="border px-4 py-2 text-center">${subj}</th>`;
+    });
+    headHtml += `<th class="border px-4 py-2 text-center">🛠️ Hành động</th></tr>`;
+    tableHead.innerHTML = headHtml;
+
+    tableBody.innerHTML = "";
+    students.forEach((student, idx) => {
+      let row = `<tr>
+        <td class="border px-4 py-2">
+          <input type="text" value="${student.name}" onchange="updateName(${idx}, this.value)"
+                 class="border px-2 py-1 w-full rounded focus:ring-2 focus:ring-blue-300 outline-none" />
+        </td>
+        <td class="border px-4 py-2 text-center">
+          <select onchange="updateStudentClass(${idx}, this.value)"
+                  class="border px-2 py-1 rounded focus:ring-2 focus:ring-blue-300 outline-none">
+            ${classes.map(c => `<option value="${c}" ${student.class === c ? "selected" : ""}>${c}</option>`).join("")}
+          </select>
+        </td>`;
+
+      subjects.forEach(subj => {
+        const val = (student.scores && student.scores[subj] !== undefined) ? student.scores[subj] : 0;
+        row += `<td class="border px-4 py-2 text-center">
+            <input type="number" min="0" max="10" step="0.1" value="${val}" onchange="updateScore(${idx}, '${subj}', this.value)"
+                   class="w-20 border px-2 py-1 rounded focus:ring-2 focus:ring-blue-300 outline-none" />
+          </td>`;
+      });
+
+      row += `<td class="border px-4 py-2 text-center flex justify-center gap-2">
+  <button onclick="saveStudent(${idx})" class="bg-gradient-to-r from-green-400 to-green-600 text-white px-3 py-1 rounded hover:opacity-90 transition-all shadow-md">
+    💾 Lưu
+  </button>
+  <button onclick="deleteStudent(${idx})" class="bg-gradient-to-r from-red-400 to-red-600 text-white px-3 py-1 rounded hover:opacity-90 transition-all shadow-md">
+    🗑️ Xoá
+  </button>
+</td></tr>`;
+
+      tableBody.innerHTML += row;
+    });
+  }
+
+  function renderTableReadOnly() {
+    let headHtml = `<tr>
+      <th class="border px-4 py-2 text-left">👤 Tên học sinh</th>
+      <th class="border px-4 py-2 text-center">🏫 Lớp</th>`;
+    subjects.forEach(subj => {
+      headHtml += `<th class="border px-4 py-2 text-center">${subj}</th>`;
+    });
+    headHtml += `<th class="border px-4 py-2 text-center">Trạng thái</th></tr>`;
+    tableHead.innerHTML = headHtml;
+
+    tableBody.innerHTML = "";
+    students.forEach(student => {
+      let row = `<tr><td class="border px-4 py-2">${student.name}</td>
+        <td class="border px-4 py-2 text-center">${student.class || ""}</td>`;
+      subjects.forEach(subj => {
+        const val = (student.scores && student.scores[subj] !== undefined) ? student.scores[subj] : "Chưa có";
+        row += `<td class="border px-4 py-2 text-center">${val}</td>`;
+      });
+      row += `<td class="border px-4 py-2 text-center text-gray-400 italic">Không có quyền</td></tr>`;
+      tableBody.innerHTML += row;
+    });
+  }
+
+  function updateStudentClass(idx, newClass) {
+    students[idx].class = newClass;
+  }
+
+  function updateName(idx, newName) {
+    students[idx].name = newName.trim();
+  }
+
+  function updateScore(idx, subj, newVal) {
+    const num = parseFloat(newVal);
+    if (isNaN(num) || num < 0 || num > 10) {
+      alert("Điểm không hợp lệ (0-10).");
+      renderTable();
+      return;
+    }
+    if (!students[idx].scores) students[idx].scores = {};
+    students[idx].scores[subj] = num;
+  }
+
+  function saveStudent(idx) {
+    saveData();
+    alert(`Đã lưu: ${students[idx].name}, lớp ${students[idx].class}`);
+    renderTable();
+  }
+  function deleteStudent(idx) {
+  const confirmDelete = confirm(`Bạn có chắc muốn xoá học sinh "${students[idx].name}" không?`);
+  if (!confirmDelete) return;
+
+  students.splice(idx, 1);
+  saveData();
+  renderTable();
+}
+
+  function addStudent() {
+    const inp = document.getElementById("newStudentName");
+    const name = inp.value.trim();
+    const clsSelect = newStudentClassSelect.value;
+    if (!name) {
+      alert("Nhập tên học sinh hợp lệ.");
+      
+      return;
+    }
+    const newScoresObj = {};
+    subjects.forEach(subj => newScoresObj[subj] = 0);
+    students.push({ name, class: clsSelect || "", scores: newScoresObj });
+    saveData();
+    inp.value = "";
+    newStudentClassSelect.selectedIndex = 0;
+    renderTable();
+    alert("Thêm học sinh thành công!");
+  }
+
+  function renderStudentInfo() {
+    const found = students.find(s => s.name === username);
+    const student = found || { name: username, class: "", scores: {} };
+    studentNameSpan.textContent = student.name;
+    studentClassSpan.textContent = student.class || "";
+    studentScoresDisplayDiv.innerHTML = "";
+    subjects.forEach(subj => {
+      const val = (student.scores && student.scores[subj] !== undefined) ? student.scores[subj] : "Chưa có";
+      studentScoresDisplayDiv.innerHTML += `<p><strong>${subj}:</strong> ${val}</p>`;
+    });
+    
+  }
+
+  // Hiển thị theo role
+  if (role === "admin" || role === "teacher") {
+    tableContainer.classList.remove("hidden");
+    addStudentSection.classList.remove("hidden");
+    subjectManagementDiv.classList.remove("hidden");
+    classManagementDiv.classList.remove("hidden");
+    renderSubjectList();
+    renderClassList();
+    // thiết lập chọn lớp khi thêm học sinh
+    // tạo các option cho select newStudentClassSelect
+    function renderClassOptions() {
+      newStudentClassSelect.innerHTML = "";
+      classes.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        newStudentClassSelect.appendChild(opt);
+      });
+    }
+    renderClassOptions();
+    renderTable();
+  } else {
+    // student
+    tableContainer.classList.remove("hidden");
+    studentViewContainer.classList.remove("hidden");
+    addStudentSection.classList.add("hidden");
+    subjectManagementDiv.classList.add("hidden");
+    classManagementDiv.classList.add("hidden");
+    renderTableReadOnly();
+    renderStudentInfo();
+    
+  }
+
+  function logout() {
+    localStorage.clear();
+    window.location.href = "login.html";
+  }
+
+  async function exportPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('l', 'pt', 'a4');
+
+    const logo = new Image();
+    logo.crossOrigin = "anonymous";
+    logo.src = "https://tse3.mm.bing.net/th/id/OIP.QpL07r7Qp-hvPirFtfSZMAHaFd?pid=Api&P=0&h=180";
+
+    logo.onload = function() {
+      doc.addImage(logo, "PNG", 20, 20, 50, 50);
+      doc.setFontSize(16);
+      doc.text("BÁO CÁO DANH SÁCH HỌC SINH", 200, 40);
+
+      const now = new Date();
+      doc.setFontSize(10);
+      doc.text(`Thời gian: ${now.toLocaleString("vi-VN")}`, 500, 30);
+
+      const head = ["STT", "Tên", "Lớp", ...subjects];
+      const body = students.map((s, i) => {
+        return [i + 1, s.name, s.class, ...subjects.map(subj => s.scores && s.scores[subj] !== undefined ? s.scores[subj] : "N/A")];
+      });
+
+      doc.autoTable({
+        head: [head],
+        body: body,
+        startY: 70,
+        styles: { fontSize: 10 },
+        margin: { left: 20, right: 20 }
+      });
+      function deleteStudent(idx) {
+  const confirmDelete = confirm(`Bạn có chắc muốn xoá học sinh "${students[idx].name}" không?`);
+  if (!confirmDelete) return;
+
+  students.splice(idx, 1);
+  saveData();
+  renderTable();
+}
+
+      doc.save("bao_cao_hoc_sinh.pdf");
+    };
+
+    logo.onerror = function() {
+      alert("Không thể tải logo.");
+    };
+  }
+  
+</script>
+
+</body>
+</html>
